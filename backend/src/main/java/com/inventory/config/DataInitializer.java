@@ -11,6 +11,8 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.util.Locale;
+
 /**
  * Uygulama ilk açıldığında hiç yönetici yoksa varsayılan bir yönetici hesabı oluşturur.
  */
@@ -43,7 +45,7 @@ public class DataInitializer implements ApplicationRunner {
         User admin = new User();
         admin.setFirstName("Sistem");
         admin.setLastName("Yöneticisi");
-        admin.setEmail(adminEmail.toLowerCase());
+        admin.setEmail(adminEmail.trim().toLowerCase(Locale.ROOT));
         admin.setPhone("0000000000");
         admin.setPassword(passwordEncoder.encode(adminPassword));
         admin.setRole(Role.ADMIN);
