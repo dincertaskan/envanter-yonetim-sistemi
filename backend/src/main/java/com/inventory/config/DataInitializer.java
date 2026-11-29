@@ -15,6 +15,8 @@ import java.util.Locale;
 
 /**
  * Uygulama ilk açıldığında hiç yönetici yoksa varsayılan bir yönetici hesabı oluşturur.
+ * Bu hesabın şifresi yapılandırmadan geldiği (ve varsayılanı herkesçe bilindiği) için, yönetici
+ * ilk girişte yeni şifresini belirlemeden uygulamayı kullanamaz. Bu ilk şifrenin süresi dolmaz.
  */
 @Component
 public class DataInitializer implements ApplicationRunner {
@@ -25,15 +27,18 @@ public class DataInitializer implements ApplicationRunner {
     private final PasswordEncoder passwordEncoder;
     private final String adminEmail;
     private final String adminPassword;
+    private final boolean forcePasswordChange;
 
     public DataInitializer(UserRepository userRepository,
                            PasswordEncoder passwordEncoder,
                            @Value("${app.admin.email}") String adminEmail,
-                           @Value("${app.admin.password}") String adminPassword) {
+                           @Value("${app.admin.password}") String adminPassword,
+                           @Value("${app.admin.force-password-change:true}") boolean forcePasswordChange) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.adminEmail = adminEmail;
         this.adminPassword = adminPassword;
+        this.forcePasswordChange = forcePasswordChange;
     }
 
     @Override
@@ -49,6 +54,8 @@ public class DataInitializer implements ApplicationRunner {
         admin.setPhone("0000000000");
         admin.setPassword(passwordEncoder.encode(adminPassword));
         admin.setRole(Role.ADMIN);
+        // temporaryPasswordExpiresAt bilerek boş: ilk şifrenin süresi dolmaz, sadece değiştirilmesi zorunludur
+        admin.setMustChangePassword(forcePasswordChange);
         userRepository.save(admin);
 
         log.info("Varsayılan yönetici hesabı oluşturuldu: {}", adminEmail);

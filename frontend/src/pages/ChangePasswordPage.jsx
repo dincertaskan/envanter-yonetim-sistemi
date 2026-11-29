@@ -10,7 +10,8 @@ import { useToast } from "../context/ToastContext";
 const PASSWORD_PATTERN = "(?=.*[a-z])(?=.*[A-Z])(?=.*[^a-zA-Z0-9]).{8,}";
 
 /**
- * Yöneticinin verdiği tek kullanımlık şifreyle giriş yapan kullanıcının yeni şifre belirlediği ekran.
+ * Geçici bir şifreyle giriş yapan kullanıcının yeni şifre belirlediği ekran: yöneticinin verdiği
+ * tek kullanımlık şifre ya da varsayılan yönetici hesabının ilk şifresi.
  * Yeni şifre kaydedilene kadar uygulamanın başka bir sayfasına geçilemez.
  */
 function ChangePasswordPage() {
@@ -59,8 +60,8 @@ function ChangePasswordPage() {
           </div>
 
           <Alert variant="info" className="small">
-            Merhaba {user.firstName}, yöneticinin verdiği tek kullanımlık şifreyle giriş yaptınız. Devam etmek için
-            kendi şifrenizi belirleyin. Tek kullanımlık şifre bundan sonra geçersiz olacak.
+            Merhaba {user.firstName}, geçici bir şifreyle giriş yaptınız. Devam etmek için kendi şifrenizi
+            belirleyin. Geçici şifre bundan sonra geçersiz olacak.
           </Alert>
 
           <Form onSubmit={handleSubmit}>

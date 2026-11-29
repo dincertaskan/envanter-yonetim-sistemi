@@ -227,7 +227,7 @@ Backend `http://localhost:8080` adresinde çalışır.
 | `JWT_EXPIRATION_MINUTES` | Hayır (`480`) | Oturum süresi (dakika) |
 | `CORS_ALLOWED_ORIGINS` | Hayır (`http://localhost:5173`) | Frontend'in adresi |
 | `ADMIN_EMAIL` | Hayır (`admin@envanter.com`) | İlk yönetici hesabı |
-| `ADMIN_PASSWORD` | Hayır (`Admin123!`) | İlk yönetici şifresi |
+| `ADMIN_PASSWORD` | Hayır (geliştirme şifresi) | İlk yönetici şifresi. İlk girişte değiştirilmesi zorunludur; üretim ortamında yine de mutlaka tanımlayın |
 | `MAX_LOGIN_ATTEMPTS` | Hayır (`5`) | Hesap kilitlenmeden önceki hatalı deneme hakkı |
 | `LOGIN_LOCK_MINUTES` | Hayır (`15`) | Kilit süresi (dakika) |
 
@@ -236,6 +236,7 @@ Diğer ayarlar (`backend/src/main/resources/application.properties`):
 | Ayar | Varsayılan | Açıklama |
 |---|---|---|
 | `app.security.temporary-password-hours` | `24` | Tek kullanımlık şifrenin geçerlilik süresi |
+| `app.admin.force-password-change` | `true` | Otomatik oluşturulan yönetici ilk girişte yeni şifre belirlemek zorunda mı |
 | `app.reservation.check-out-early-minutes` | `30` | Başlangıçtan en fazla kaç dakika önce teslim alınabilir |
 | `app.reservation.reminder-minutes` | `60` | Başlangıçtan kaç dakika önce hatırlatma bildirimi gönderilir |
 | `app.calibration.warning-days` | `7` | Kalibrasyonuna kaç gün kalan ekipman günlük bildirime girer |
@@ -254,10 +255,12 @@ backend'e yönlendirir. Backend farklı bir adresteyse `frontend/.env` dosyasın
 
 ### 4. Giriş
 
-Uygulama ilk açıldığında sistemde hiç yönetici yoksa otomatik olarak bir yönetici hesabı oluşturulur:
+Uygulama ilk açıldığında sistemde hiç yönetici yoksa otomatik olarak bir yönetici hesabı oluşturulur.
+Email ve şifresi `ADMIN_EMAIL` / `ADMIN_PASSWORD` değişkenlerinden alınır; tanımlanmazsa
+`application.properties` içindeki geliştirme değerleri kullanılır.
 
-- **Email:** `admin@envanter.com`
-- **Şifre:** `Admin123!`
+Bu hesapla ilk giriş yapıldığında **yeni şifre belirleme** ekranı açılır; yeni şifre belirlenmeden uygulamada
+başka bir işlem yapılamaz (bu kural backend'de de uygulanır). Hesap zaten oluşturulmuşsa bu ayarlar dikkate alınmaz.
 
 Kayıt sayfasından oluşturulan hesaplar `USER` rolüyle başlar. Yönetici, **Kullanıcılar** sayfasından
 başka bir kullanıcıyı yönetici yapabilir.
@@ -275,6 +278,7 @@ Testler PostgreSQL gerektirmez, bellek içi H2 veritabanı kullanır:
   geç iade ve arıza bildirimi, bekleme listesi bildirimi ve listeden çıkarma
 - `EquipmentServiceDiffTest` — güncellemede değişen alanların tespiti
 - `PdfReportServiceTest` — PDF'te Türkçe karakterlerin doğru çıkması
+- `DataInitializerTest` — varsayılan yönetici hesabının oluşturulması ve ilk girişte şifre değiştirme zorunluluğu
 - `ApiIntegrationTest` — kayıt, giriş, yetkisiz erişim (401/403), hesap kilitleme, engelleme, yönetici üzerinden
   şifre sıfırlama, sayfalama, Excel içe aktarma, bakım kaydı, onay ve bekleme listesi akışı, bildirimler,
   PDF raporları, özet paneli
