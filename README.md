@@ -19,7 +19,7 @@ bir web uygulaması.
 ### Rezervasyon
 | Özellik | Açıklama |
 |---|---|
-| Takvim | Aylık / haftalık / günlük görünüm, 24 saat; boş aralığı sürükleyerek rezervasyon; çakışma kontrolü |
+| Takvim | Aylık / haftalık / günlük görünüm, 24 saat; boş aralığı sürükleyerek rezervasyon; çakışma kontrolü (aynı saate eşzamanlı gelen isteklerden yalnızca biri kabul edilir) |
 | Aranabilir ekipman seçimi | Rezervasyon formunda ekipman ad veya seri no yazılarak bulunur |
 | Onay akışı | "Onay gerekli" işaretli ekipmanlarda kullanıcı rezervasyonları yönetici onaylayana kadar bekler; yönetici gerekçe yazarak reddedebilir |
 | Teslim alma / iade | Ekipman başlangıçtan en erken 30 dk önce teslim alınır; iade sırasında arıza bildirilirse ekipman "Arızalı" olur; gecikmiş ve geç iadeler işaretlenir |
@@ -197,7 +197,7 @@ standart SQL kullanın.
 ### Gereksinimler
 
 - Java 17+
-- Node.js 18+
+- Node.js 20.19+ veya 22.12+ (Vite 7'nin gereksinimi)
 - PostgreSQL 14+ (veya Docker)
 
 ### 1. Veritabanı
@@ -292,6 +292,8 @@ Diğer ayarlar (`backend/src/main/resources/application.properties`):
 | `app.reservation.reminder-minutes` | `60` | Başlangıçtan kaç dakika önce hatırlatma bildirimi gönderilir |
 | `app.calibration.warning-days` | `7` | Kalibrasyonuna kaç gün kalan ekipman günlük bildirime girer |
 | `app.scheduler.enabled` | `true` | Zamanlanmış işleri açar / kapatır |
+| `app.scheduler.interval-ms` | `300000` | Hatırlatma / gecikme kontrolünün aralığı (ms, 5 dakika) |
+| `app.scheduler.daily-cron` | `0 0 8 * * *` | Günlük işlerin zamanı (her sabah 08:00) |
 
 ### 3. Frontend
 
@@ -353,7 +355,7 @@ Sayfalı uç noktalar `{ content, page, size, totalElements, totalPages }` döne
 | POST | `/api/auth/login` | Herkes | Giriş yap, JWT al |
 | POST | `/api/auth/forgot-password` | Herkes | Yöneticiye şifre sıfırlama talebi gönder |
 | GET | `/api/auth/me` | Giriş yapmış | Oturumdaki kullanıcı |
-| POST | `/api/auth/change-password` | Giriş yapmış | Şifre değiştir (tek kullanımlık şifreyle girildiyse zorunlu) |
+| POST | `/api/auth/change-password` | Giriş yapmış | Şifre değiştir (tek kullanımlık şifreyle veya ilk yönetici şifresiyle girildiyse zorunlu) |
 
 ### Ekipman
 | Metot | Adres | Yetki | Açıklama |
@@ -391,7 +393,7 @@ Sayfalı uç noktalar `{ content, page, size, totalElements, totalPages }` döne
 | Metot | Adres | Yetki | Açıklama |
 |---|---|---|---|
 | GET | `/api/users?q=&role=&enabled=&page=` | ADMIN | Sayfalı kullanıcı listesi |
-| PATCH | `/api/users/{id}/role`, `/api/users/{id}/enabled` | ADMIN | Rol değiştir / engelle - engeli kaldır |
+| PATCH | `/api/users/{id}/role`, `/api/users/{id}/enabled` | ADMIN | Rol değiştir / engelle - engeli kaldır (`enabled: true` hatalı giriş kilidini de açar) |
 | GET | `/api/users/password-requests` | ADMIN | Bekleyen şifre talepleri |
 | POST | `/api/users/{id}/temporary-password` | ADMIN | Tek kullanımlık şifre belirle |
 | POST | `/api/users/password-requests/{id}/dismiss` | ADMIN | Şifre talebini yok say |
