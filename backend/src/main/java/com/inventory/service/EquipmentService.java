@@ -101,6 +101,16 @@ public class EquipmentService {
                 .orElseThrow(() -> new NotFoundException("Ekipman bulunamadı"));
     }
 
+    /**
+     * {@link #findActive} gibi, ama ekipman satırını çağıran transaction bitene kadar kilitler.
+     * Aynı ekipman için "çakışma var mı?" kontrolü ile kaydetme arasına başka bir işlemin girmemesi için kullanılır.
+     * Mutlaka bir @Transactional metodun içinden çağrılmalıdır.
+     */
+    public Equipment findActiveForUpdate(Long id) {
+        return equipmentRepository.findActiveForUpdate(id)
+                .orElseThrow(() -> new NotFoundException("Ekipman bulunamadı"));
+    }
+
     @Transactional
     public EquipmentResponse create(EquipmentRequest request, Long currentUserId) {
         return EquipmentResponse.from(createEntity(request, userService.getById(currentUserId)));

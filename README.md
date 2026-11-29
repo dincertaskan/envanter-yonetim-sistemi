@@ -280,7 +280,8 @@ Testler PostgreSQL gerektirmez, bellek içi H2 veritabanı kullanır:
 - `PdfReportServiceTest` — PDF'te Türkçe karakterlerin doğru çıkması
 - `DataInitializerTest` — varsayılan yönetici hesabının oluşturulması ve ilk girişte şifre değiştirme zorunluluğu
 - `ApiIntegrationTest` — kayıt, giriş, yetkisiz erişim (401/403), hesap kilitleme, engelleme, yönetici üzerinden
-  şifre sıfırlama, sayfalama, Excel içe aktarma, bakım kaydı, onay ve bekleme listesi akışı, bildirimler,
+  şifre sıfırlama, sayfalama, Excel içe aktarma, bakım kaydı, onay ve bekleme listesi akışı,
+  aynı saate eşzamanlı rezervasyon isteklerinden yalnızca birinin kabul edilmesi, bildirimler,
   PDF raporları, özet paneli
 
 ## API Özeti
