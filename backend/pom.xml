@@ -80,6 +80,17 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Veritabanı şeması: src/main/resources/db/migration altındaki V1__, V2__ ... dosyaları -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
         <!-- Test -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

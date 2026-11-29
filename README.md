@@ -107,7 +107,7 @@ Yönetici, talep olmadan da herhangi bir kullanıcıya Kullanıcılar sayfasınd
 
 ## Kullanılan Teknolojiler
 
-**Backend:** Java 17, Spring Boot 3.5, Spring Web, Spring Data JPA (Hibernate), Spring Security, JWT (jjwt), Bean Validation, Apache POI (Excel), OpenPDF (PDF)
+**Backend:** Java 17, Spring Boot 3.5, Spring Web, Spring Data JPA (Hibernate), Flyway, Spring Security, JWT (jjwt), Bean Validation, Apache POI (Excel), OpenPDF (PDF)
 **Veritabanı:** PostgreSQL (testlerde H2)
 **Frontend:** React 18, Vite, React Router, React Bootstrap, Axios, FullCalendar, Recharts
 **Test:** JUnit 5, Mockito, Spring Boot Test (MockMvc)
@@ -145,9 +145,23 @@ Backend katmanlı mimariyle yazılmıştır:
 | `audit_logs` | Ekipman, rezervasyon, kullanıcı ve bakım işlemleri |
 | `audit_log_changes` | Güncelleme işlemlerinde değişen alanlar (eski / yeni değer) |
 
-Tablolar uygulama ilk açıldığında Hibernate tarafından otomatik oluşturulur. Önceki bir sürümle oluşturulmuş
-veritabanı da açılışta otomatik yükseltilir: yeni kolonlar varsayılan değerleriyle eklenir ve yeni değer alan
-enum kolonlarının eski CHECK kısıtları kaldırılır (`config/SchemaUpgrade.java`).
+### Şema değişiklikleri (Flyway)
+
+Tabloları **Flyway** oluşturur: `backend/src/main/resources/db/migration` altındaki `V1__...sql`, `V2__...sql`
+dosyaları uygulama açılışında sırayla ve her veritabanında bir kez çalıştırılır. Hangilerinin uygulandığı
+veritabanındaki `flyway_schema_history` tablosunda tutulur. Hibernate şemayı değiştirmez (`ddl-auto=validate`);
+entity'ler veritabanıyla uyuşmazsa uygulama açılmaz.
+
+Bir entity'ye kolon / tablo eklerken veya değiştirirken:
+
+1. Bir sonraki numarayla yeni bir dosya ekleyin, ör. `V2__equipment_tablosuna_oda_kolonu.sql`.
+2. **Uygulanmış bir migration dosyasını asla değiştirmeyin**: Flyway dosyaların sağlamasını tutar, değişen dosya
+   yüzünden uygulama açılmaz. Düzeltme gerekiyorsa yeni bir migration yazın.
+3. `./mvnw test` çalıştırın: testler de şemayı aynı migration'larla kurar.
+
+Enum kolonlarında CHECK kısıtı yoktur (geçerli değerleri uygulamadaki enum belirler), bu yüzden bir enum'a değer
+eklemek için migration gerekmez. Testler H2 üzerinde çalıştığı için migration'larda PostgreSQL'e özgü olmayan,
+standart SQL kullanın.
 
 ## Proje Yapısı
 
@@ -156,7 +170,7 @@ enum kolonlarının eski CHECK kısıtları kaldırılır (`config/SchemaUpgrade
 │   ├── pom.xml
 │   └── src/
 │       ├── main/java/com/inventory/
-│       │   ├── config/              Güvenlik, CORS, ilk yönetici hesabı, şema yükseltme
+│       │   ├── config/              Güvenlik, CORS, ilk yönetici hesabı
 │       │   ├── controller/
 │       │   ├── service/
 │       │   ├── repository/
@@ -164,6 +178,7 @@ enum kolonlarının eski CHECK kısıtları kaldırılır (`config/SchemaUpgrade
 │       │   ├── dto/
 │       │   ├── security/
 │       │   └── exception/
+│       ├── main/resources/db/migration/   Flyway migration'ları (V1__..., V2__...)
 │       └── test/                    Birim ve entegrasyon testleri
 ├── frontend/                        React uygulaması
 │   └── src/
@@ -198,6 +213,15 @@ docker compose up -d
 ```sql
 CREATE DATABASE inventory_db;
 ```
+
+Tablolar backend ilk açıldığında otomatik oluşturulur.
+
+> **Flyway'e geçişten önce oluşturulmuş bir veritabanınız varsa** uygulama
+> `Found non-empty schema(s) "public" but no schema history table` hatasıyla açılmaz. Veritabanını bir kez sıfırlayın
+> (içindeki veriler silinir):
+>
+> - Docker: `docker compose down -v` ardından `docker compose up -d`
+> - Kurulu PostgreSQL: `DROP DATABASE inventory_db;` ardından `CREATE DATABASE inventory_db;`
 
 ### 2. Backend
 
@@ -272,7 +296,8 @@ cd backend
 ./mvnw test                   # Windows: .\mvnw.cmd test
 ```
 
-Testler PostgreSQL gerektirmez, bellek içi H2 veritabanı kullanır:
+Testler PostgreSQL gerektirmez, bellek içi H2 veritabanı kullanır. Şema, uygulamadaki gibi Flyway
+migration'larıyla kurulur:
 
 - `ReservationServiceTest` — tarih ve çakışma kontrolü, onay akışı, iptal yetkisi, teslim alma zaman aralığı,
   geç iade ve arıza bildirimi, bekleme listesi bildirimi ve listeden çıkarma
