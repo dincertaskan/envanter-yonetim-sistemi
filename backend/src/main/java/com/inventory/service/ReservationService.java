@@ -126,6 +126,10 @@ public class ReservationService {
 
     /**
      * Yeni rezervasyon. Ekipman onay gerektiriyorsa (ve isteyen yönetici değilse) PENDING olarak oluşur.
+     * <p>
+     * Ekipman satırı kilitlenerek okunur: aynı ekipman için eşzamanlı gelen istekler sırayla işlenir.
+     * Kilit olmasaydı iki istek de çakışma kontrolünü diğeri kaydetmeden önce geçip aynı saate iki
+     * rezervasyon oluşturabilirdi.
      */
     @Transactional
     public ReservationResponse create(ReservationRequest request, UserPrincipal currentUser) {
@@ -133,7 +137,7 @@ public class ReservationService {
         LocalDateTime end = request.endTime();
         validateRange(start, end);
 
-        Equipment equipment = equipmentService.findActive(request.equipmentId());
+        Equipment equipment = equipmentService.findActiveForUpdate(request.equipmentId());
         ensureAvailable(equipment);
         if (reservationRepository.existsOverlapping(equipment.getId(), start, end, ReservationStatus.BLOCKING)) {
             throw new BusinessException("Ekipman bu zaman aralığında zaten rezerve edilmiş", HttpStatus.CONFLICT);

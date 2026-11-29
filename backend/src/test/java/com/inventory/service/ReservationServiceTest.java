@@ -75,7 +75,7 @@ class ReservationServiceTest {
     }
 
     private void slotIsFree() {
-        when(equipmentService.findActive(10L)).thenReturn(equipment);
+        when(equipmentService.findActiveForUpdate(10L)).thenReturn(equipment);
         when(userService.getById(1L)).thenReturn(user);
         when(reservationRepository.existsOverlapping(any(), any(), any(), any())).thenReturn(false);
         when(reservationRepository.save(any(Reservation.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -129,7 +129,7 @@ class ReservationServiceTest {
     @Test
     void rejectsReservationForUnavailableEquipment() {
         equipment.setStatus(EquipmentStatus.OUT_OF_ORDER);
-        when(equipmentService.findActive(10L)).thenReturn(equipment);
+        when(equipmentService.findActiveForUpdate(10L)).thenReturn(equipment);
 
         assertThatThrownBy(() -> reservationService.create(
                 new ReservationRequest(10L, NOW.plusHours(1), NOW.plusHours(2)), owner))
@@ -159,7 +159,7 @@ class ReservationServiceTest {
 
     @Test
     void rejectsOverlappingReservation() {
-        when(equipmentService.findActive(10L)).thenReturn(equipment);
+        when(equipmentService.findActiveForUpdate(10L)).thenReturn(equipment);
         when(reservationRepository.existsOverlapping(eq(10L), any(), any(), any())).thenReturn(true);
         ReservationRequest request = new ReservationRequest(10L, NOW.plusHours(1), NOW.plusHours(2));
 

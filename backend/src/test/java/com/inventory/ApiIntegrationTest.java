@@ -16,6 +16,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.io.ByteArrayOutputStream;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -363,6 +370,46 @@ class ApiIntegrationTest {
     }
 
     @Test
+    void concurrentRequestsForSameSlotCreateOnlyOneReservation() throws Exception {
+        String adminToken = adminToken();
+        Long equipmentId = createEquipment(adminToken, "SN-YARIS", "Güç Kaynağı", null, false);
+        int users = 8;
+        List<String> tokens = new ArrayList<>();
+        for (int i = 0; i < users; i++) {
+            tokens.add(register("yaris" + i + "@test.com", "555777000" + i));
+        }
+
+        LocalDateTime start = LocalDateTime.now().plusDays(40).truncatedTo(ChronoUnit.HOURS);
+        String body = reservationJson(equipmentId, start, start.plusHours(2));
+
+        // Herkes aynı anda aynı ekipmanın aynı saatini ister
+        ExecutorService pool = Executors.newFixedThreadPool(users);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            List<Future<Integer>> results = new ArrayList<>();
+            for (String token : tokens) {
+                results.add(pool.submit(() -> {
+                    go.await();
+                    return mockMvc.perform(post("/api/reservations")
+                                    .header("Authorization", "Bearer " + token)
+                                    .contentType(MediaType.APPLICATION_JSON).content(body))
+                            .andReturn().getResponse().getStatus();
+                }));
+            }
+            go.countDown();
+
+            List<Integer> statuses = new ArrayList<>();
+            for (Future<Integer> f : results) {
+                statuses.add(f.get(30, TimeUnit.SECONDS));
+            }
+            assertThat(statuses).containsOnly(201, 409);
+            assertThat(statuses).filteredOn(s -> s == 201).hasSize(1);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
     void ownerCancellingNotifiesWaitlistedUserByEmail() throws Exception {
         String adminToken = adminToken();
         String ownerToken = register("sahip@test.com", "5550000008");
@@ -489,7 +536,7 @@ class ApiIntegrationTest {
 
 
     private String adminToken() throws Exception {
-        return login("admin@test.com", "Admin123!");
+        return login("admin@test.com", "TestYonetici1!");
     }
 
     private String register(String email, String phone) throws Exception {

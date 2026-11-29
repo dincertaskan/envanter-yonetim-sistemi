@@ -19,7 +19,7 @@ bir web uygulaması.
 ### Rezervasyon
 | Özellik | Açıklama |
 |---|---|
-| Takvim | Aylık / haftalık / günlük görünüm, 24 saat; boş aralığı sürükleyerek rezervasyon; çakışma kontrolü |
+| Takvim | Aylık / haftalık / günlük görünüm, 24 saat; boş aralığı sürükleyerek rezervasyon; çakışma kontrolü (aynı saate eşzamanlı gelen isteklerden yalnızca biri kabul edilir) |
 | Aranabilir ekipman seçimi | Rezervasyon formunda ekipman ad veya seri no yazılarak bulunur |
 | Onay akışı | "Onay gerekli" işaretli ekipmanlarda kullanıcı rezervasyonları yönetici onaylayana kadar bekler; yönetici gerekçe yazarak reddedebilir |
 | Teslim alma / iade | Ekipman başlangıçtan en erken 30 dk önce teslim alınır; iade sırasında arıza bildirilirse ekipman "Arızalı" olur; gecikmiş ve geç iadeler işaretlenir |
@@ -107,7 +107,7 @@ Yönetici, talep olmadan da herhangi bir kullanıcıya Kullanıcılar sayfasınd
 
 ## Kullanılan Teknolojiler
 
-**Backend:** Java 17, Spring Boot 3.5, Spring Web, Spring Data JPA (Hibernate), Spring Security, JWT (jjwt), Bean Validation, Apache POI (Excel), OpenPDF (PDF)
+**Backend:** Java 17, Spring Boot 3.5, Spring Web, Spring Data JPA (Hibernate), Flyway, Spring Security, JWT (jjwt), Bean Validation, Apache POI (Excel), OpenPDF (PDF)
 **Veritabanı:** PostgreSQL (testlerde H2)
 **Frontend:** React 18, Vite, React Router, React Bootstrap, Axios, FullCalendar, Recharts
 **Test:** JUnit 5, Mockito, Spring Boot Test (MockMvc)
@@ -145,9 +145,23 @@ Backend katmanlı mimariyle yazılmıştır:
 | `audit_logs` | Ekipman, rezervasyon, kullanıcı ve bakım işlemleri |
 | `audit_log_changes` | Güncelleme işlemlerinde değişen alanlar (eski / yeni değer) |
 
-Tablolar uygulama ilk açıldığında Hibernate tarafından otomatik oluşturulur. Önceki bir sürümle oluşturulmuş
-veritabanı da açılışta otomatik yükseltilir: yeni kolonlar varsayılan değerleriyle eklenir ve yeni değer alan
-enum kolonlarının eski CHECK kısıtları kaldırılır (`config/SchemaUpgrade.java`).
+### Şema değişiklikleri (Flyway)
+
+Tabloları **Flyway** oluşturur: `backend/src/main/resources/db/migration` altındaki `V1__...sql`, `V2__...sql`
+dosyaları uygulama açılışında sırayla ve her veritabanında bir kez çalıştırılır. Hangilerinin uygulandığı
+veritabanındaki `flyway_schema_history` tablosunda tutulur. Hibernate şemayı değiştirmez (`ddl-auto=validate`);
+entity'ler veritabanıyla uyuşmazsa uygulama açılmaz.
+
+Bir entity'ye kolon / tablo eklerken veya değiştirirken:
+
+1. Bir sonraki numarayla yeni bir dosya ekleyin, ör. `V2__equipment_tablosuna_oda_kolonu.sql`.
+2. **Uygulanmış bir migration dosyasını asla değiştirmeyin**: Flyway dosyaların sağlamasını tutar, değişen dosya
+   yüzünden uygulama açılmaz. Düzeltme gerekiyorsa yeni bir migration yazın.
+3. `./mvnw test` çalıştırın: testler de şemayı aynı migration'larla kurar.
+
+Enum kolonlarında CHECK kısıtı yoktur (geçerli değerleri uygulamadaki enum belirler), bu yüzden bir enum'a değer
+eklemek için migration gerekmez. Testler H2 üzerinde çalıştığı için migration'larda PostgreSQL'e özgü olmayan,
+standart SQL kullanın.
 
 ## Proje Yapısı
 
@@ -156,7 +170,7 @@ enum kolonlarının eski CHECK kısıtları kaldırılır (`config/SchemaUpgrade
 │   ├── pom.xml
 │   └── src/
 │       ├── main/java/com/inventory/
-│       │   ├── config/              Güvenlik, CORS, ilk yönetici hesabı, şema yükseltme
+│       │   ├── config/              Güvenlik, CORS, ilk yönetici hesabı
 │       │   ├── controller/
 │       │   ├── service/
 │       │   ├── repository/
@@ -164,6 +178,7 @@ enum kolonlarının eski CHECK kısıtları kaldırılır (`config/SchemaUpgrade
 │       │   ├── dto/
 │       │   ├── security/
 │       │   └── exception/
+│       ├── main/resources/db/migration/   Flyway migration'ları (V1__..., V2__...)
 │       └── test/                    Birim ve entegrasyon testleri
 ├── frontend/                        React uygulaması
 │   └── src/
@@ -182,7 +197,7 @@ enum kolonlarının eski CHECK kısıtları kaldırılır (`config/SchemaUpgrade
 ### Gereksinimler
 
 - Java 17+
-- Node.js 18+
+- Node.js 20.19+ veya 22.12+ (Vite 7'nin gereksinimi)
 - PostgreSQL 14+ (veya Docker)
 
 ### 1. Veritabanı
@@ -199,11 +214,47 @@ docker compose up -d
 CREATE DATABASE inventory_db;
 ```
 
+Tablolar backend ilk açıldığında otomatik oluşturulur.
+
+> **Flyway'e geçişten önce oluşturulmuş bir veritabanınız varsa** uygulama
+> `Found non-empty schema(s) "public" but no schema history table` hatasıyla açılmaz. Veritabanını bir kez sıfırlayın
+> (içindeki veriler silinir):
+>
+> - Docker: `docker compose down -v` ardından `docker compose up -d`
+> - Kurulu PostgreSQL: `DROP DATABASE inventory_db;` ardından `CREATE DATABASE inventory_db;`
+
 ### 2. Backend
 
-`backend` klasöründe bir `.env` dosyası oluşturup veritabanı bilgilerini yazın. Bu dosya git'e gönderilmez!
+`backend` klasöründe bir `.env` dosyası oluşturup veritabanı bilgilerini, bir JWT anahtarı ve ilk yönetici
+şifresini yazın. Bu dosya git'e gönderilmez!
+
+```properties
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=inventory_db
+DB_USERNAME=postgres
+DB_PASSWORD=...
+JWT_SECRET=...
+ADMIN_PASSWORD=...
+```
 
 > Docker ile çalıştırıyorsanız kullanıcı adı ve şifre `docker-compose.yml` içindeki gibi `postgres / postgres` olmalıdır.
+
+`JWT_SECRET` zorunludur ve **herkes kendi anahtarını üretmelidir**. Anahtarı bilen biri, şifre bilmeden istediği
+kullanıcı (yönetici dahil) adına geçerli token üretebilir; bu yüzden repoda varsayılan bir anahtar yoktur. Anahtar
+tanımlı değilse, 256 bitten kısaysa veya daha önce repoda yayımlanmış eski anahtarsa backend açılmaz.
+
+```bash
+# Git Bash
+openssl rand -base64 32
+```
+
+```powershell
+# PowerShell
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+Anahtar değiştirildiğinde açık olan tüm oturumlar geçersiz olur; kullanıcıların yeniden giriş yapması gerekir.
 
 Ardından:
 
@@ -223,11 +274,11 @@ Backend `http://localhost:8080` adresinde çalışır.
 | `DB_NAME` | Evet | Veritabanı adı |
 | `DB_USERNAME` | Evet | Veritabanı kullanıcısı |
 | `DB_PASSWORD` | Evet | Veritabanı şifresi |
-| `JWT_SECRET` | Hayır (geliştirme anahtarı) | Base64, en az 256 bit. Üretim ortamında mutlaka değiştirin |
+| `JWT_SECRET` | Evet | Token imza anahtarı. Base64, en az 256 bit; üretimi yukarıda |
 | `JWT_EXPIRATION_MINUTES` | Hayır (`480`) | Oturum süresi (dakika) |
 | `CORS_ALLOWED_ORIGINS` | Hayır (`http://localhost:5173`) | Frontend'in adresi |
 | `ADMIN_EMAIL` | Hayır (`admin@envanter.com`) | İlk yönetici hesabı |
-| `ADMIN_PASSWORD` | Hayır (`Admin123!`) | İlk yönetici şifresi |
+| `ADMIN_PASSWORD` | Sistemde yönetici yoksa evet | İlk yönetici şifresi (en az 8 karakter; büyük harf, küçük harf, özel karakter). İlk girişte değiştirilmesi zorunludur |
 | `MAX_LOGIN_ATTEMPTS` | Hayır (`5`) | Hesap kilitlenmeden önceki hatalı deneme hakkı |
 | `LOGIN_LOCK_MINUTES` | Hayır (`15`) | Kilit süresi (dakika) |
 
@@ -236,10 +287,13 @@ Diğer ayarlar (`backend/src/main/resources/application.properties`):
 | Ayar | Varsayılan | Açıklama |
 |---|---|---|
 | `app.security.temporary-password-hours` | `24` | Tek kullanımlık şifrenin geçerlilik süresi |
+| `app.admin.force-password-change` | `true` | Otomatik oluşturulan yönetici ilk girişte yeni şifre belirlemek zorunda mı |
 | `app.reservation.check-out-early-minutes` | `30` | Başlangıçtan en fazla kaç dakika önce teslim alınabilir |
 | `app.reservation.reminder-minutes` | `60` | Başlangıçtan kaç dakika önce hatırlatma bildirimi gönderilir |
 | `app.calibration.warning-days` | `7` | Kalibrasyonuna kaç gün kalan ekipman günlük bildirime girer |
 | `app.scheduler.enabled` | `true` | Zamanlanmış işleri açar / kapatır |
+| `app.scheduler.interval-ms` | `300000` | Hatırlatma / gecikme kontrolünün aralığı (ms, 5 dakika) |
+| `app.scheduler.daily-cron` | `0 0 8 * * *` | Günlük işlerin zamanı (her sabah 08:00) |
 
 ### 3. Frontend
 
@@ -254,10 +308,14 @@ backend'e yönlendirir. Backend farklı bir adresteyse `frontend/.env` dosyasın
 
 ### 4. Giriş
 
-Uygulama ilk açıldığında sistemde hiç yönetici yoksa otomatik olarak bir yönetici hesabı oluşturulur:
+Uygulama ilk açıldığında sistemde hiç yönetici yoksa otomatik olarak bir yönetici hesabı oluşturulur.
+Email'i `ADMIN_EMAIL`'den (varsayılan `admin@envanter.com`), şifresi `ADMIN_PASSWORD`'den alınır. Şifrenin
+bilerek varsayılanı yoktur: herkesin bildiği bir şifreyle açılan sunucuda, şifreyi bilen biri gerçek yöneticiden
+önce girip hesabı ele geçirebilirdi. Yönetici oluşturulması gerekirken `ADMIN_PASSWORD` tanımlı değilse, şifre
+kuralına uymuyorsa veya repoda eskiden yayımlanan varsayılan şifreyse backend açılmaz.
 
-- **Email:** `admin@envanter.com`
-- **Şifre:** `Admin123!`
+Bu hesapla ilk giriş yapıldığında **yeni şifre belirleme** ekranı açılır; yeni şifre belirlenmeden uygulamada
+başka bir işlem yapılamaz (bu kural backend'de de uygulanır). Hesap zaten oluşturulmuşsa bu ayarlar dikkate alınmaz.
 
 Kayıt sayfasından oluşturulan hesaplar `USER` rolüyle başlar. Yönetici, **Kullanıcılar** sayfasından
 başka bir kullanıcıyı yönetici yapabilir.
@@ -269,14 +327,20 @@ cd backend
 ./mvnw test                   # Windows: .\mvnw.cmd test
 ```
 
-Testler PostgreSQL gerektirmez, bellek içi H2 veritabanı kullanır:
+Testler PostgreSQL gerektirmez, bellek içi H2 veritabanı kullanır. Şema, uygulamadaki gibi Flyway
+migration'larıyla kurulur:
 
 - `ReservationServiceTest` — tarih ve çakışma kontrolü, onay akışı, iptal yetkisi, teslim alma zaman aralığı,
   geç iade ve arıza bildirimi, bekleme listesi bildirimi ve listeden çıkarma
 - `EquipmentServiceDiffTest` — güncellemede değişen alanların tespiti
 - `PdfReportServiceTest` — PDF'te Türkçe karakterlerin doğru çıkması
+- `DataInitializerTest` — varsayılan yönetici hesabının oluşturulması, ilk girişte şifre değiştirme zorunluluğu;
+  `ADMIN_PASSWORD` eksik / zayıf / yayımlanmış şifreyse açılmama
+- `JwtServiceTest` — JWT anahtarı eksik / kısa / yayımlanmış anahtarsa açılmama; başka anahtarla imzalanmış
+  token'ın reddedilmesi
 - `ApiIntegrationTest` — kayıt, giriş, yetkisiz erişim (401/403), hesap kilitleme, engelleme, yönetici üzerinden
-  şifre sıfırlama, sayfalama, Excel içe aktarma, bakım kaydı, onay ve bekleme listesi akışı, bildirimler,
+  şifre sıfırlama, sayfalama, Excel içe aktarma, bakım kaydı, onay ve bekleme listesi akışı,
+  aynı saate eşzamanlı rezervasyon isteklerinden yalnızca birinin kabul edilmesi, bildirimler,
   PDF raporları, özet paneli
 
 ## API Özeti
@@ -291,7 +355,7 @@ Sayfalı uç noktalar `{ content, page, size, totalElements, totalPages }` döne
 | POST | `/api/auth/login` | Herkes | Giriş yap, JWT al |
 | POST | `/api/auth/forgot-password` | Herkes | Yöneticiye şifre sıfırlama talebi gönder |
 | GET | `/api/auth/me` | Giriş yapmış | Oturumdaki kullanıcı |
-| POST | `/api/auth/change-password` | Giriş yapmış | Şifre değiştir (tek kullanımlık şifreyle girildiyse zorunlu) |
+| POST | `/api/auth/change-password` | Giriş yapmış | Şifre değiştir (tek kullanımlık şifreyle veya ilk yönetici şifresiyle girildiyse zorunlu) |
 
 ### Ekipman
 | Metot | Adres | Yetki | Açıklama |
@@ -329,7 +393,7 @@ Sayfalı uç noktalar `{ content, page, size, totalElements, totalPages }` döne
 | Metot | Adres | Yetki | Açıklama |
 |---|---|---|---|
 | GET | `/api/users?q=&role=&enabled=&page=` | ADMIN | Sayfalı kullanıcı listesi |
-| PATCH | `/api/users/{id}/role`, `/api/users/{id}/enabled` | ADMIN | Rol değiştir / engelle - engeli kaldır |
+| PATCH | `/api/users/{id}/role`, `/api/users/{id}/enabled` | ADMIN | Rol değiştir / engelle - engeli kaldır (`enabled: true` hatalı giriş kilidini de açar) |
 | GET | `/api/users/password-requests` | ADMIN | Bekleyen şifre talepleri |
 | POST | `/api/users/{id}/temporary-password` | ADMIN | Tek kullanımlık şifre belirle |
 | POST | `/api/users/password-requests/{id}/dismiss` | ADMIN | Şifre talebini yok say |
