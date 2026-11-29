@@ -225,8 +225,8 @@ Tablolar backend ilk açıldığında otomatik oluşturulur.
 
 ### 2. Backend
 
-`backend` klasöründe bir `.env` dosyası oluşturup veritabanı bilgilerini ve bir JWT anahtarı yazın.
-Bu dosya git'e gönderilmez!
+`backend` klasöründe bir `.env` dosyası oluşturup veritabanı bilgilerini, bir JWT anahtarı ve ilk yönetici
+şifresini yazın. Bu dosya git'e gönderilmez!
 
 ```properties
 DB_HOST=localhost
@@ -235,6 +235,7 @@ DB_NAME=inventory_db
 DB_USERNAME=postgres
 DB_PASSWORD=...
 JWT_SECRET=...
+ADMIN_PASSWORD=...
 ```
 
 > Docker ile çalıştırıyorsanız kullanıcı adı ve şifre `docker-compose.yml` içindeki gibi `postgres / postgres` olmalıdır.
@@ -277,7 +278,7 @@ Backend `http://localhost:8080` adresinde çalışır.
 | `JWT_EXPIRATION_MINUTES` | Hayır (`480`) | Oturum süresi (dakika) |
 | `CORS_ALLOWED_ORIGINS` | Hayır (`http://localhost:5173`) | Frontend'in adresi |
 | `ADMIN_EMAIL` | Hayır (`admin@envanter.com`) | İlk yönetici hesabı |
-| `ADMIN_PASSWORD` | Hayır (geliştirme şifresi) | İlk yönetici şifresi. İlk girişte değiştirilmesi zorunludur; üretim ortamında yine de mutlaka tanımlayın |
+| `ADMIN_PASSWORD` | Sistemde yönetici yoksa evet | İlk yönetici şifresi (en az 8 karakter; büyük harf, küçük harf, özel karakter). İlk girişte değiştirilmesi zorunludur |
 | `MAX_LOGIN_ATTEMPTS` | Hayır (`5`) | Hesap kilitlenmeden önceki hatalı deneme hakkı |
 | `LOGIN_LOCK_MINUTES` | Hayır (`15`) | Kilit süresi (dakika) |
 
@@ -306,8 +307,10 @@ backend'e yönlendirir. Backend farklı bir adresteyse `frontend/.env` dosyasın
 ### 4. Giriş
 
 Uygulama ilk açıldığında sistemde hiç yönetici yoksa otomatik olarak bir yönetici hesabı oluşturulur.
-Email ve şifresi `ADMIN_EMAIL` / `ADMIN_PASSWORD` değişkenlerinden alınır; tanımlanmazsa
-`application.properties` içindeki geliştirme değerleri kullanılır.
+Email'i `ADMIN_EMAIL`'den (varsayılan `admin@envanter.com`), şifresi `ADMIN_PASSWORD`'den alınır. Şifrenin
+bilerek varsayılanı yoktur: herkesin bildiği bir şifreyle açılan sunucuda, şifreyi bilen biri gerçek yöneticiden
+önce girip hesabı ele geçirebilirdi. Yönetici oluşturulması gerekirken `ADMIN_PASSWORD` tanımlı değilse, şifre
+kuralına uymuyorsa veya repoda eskiden yayımlanan varsayılan şifreyse backend açılmaz.
 
 Bu hesapla ilk giriş yapıldığında **yeni şifre belirleme** ekranı açılır; yeni şifre belirlenmeden uygulamada
 başka bir işlem yapılamaz (bu kural backend'de de uygulanır). Hesap zaten oluşturulmuşsa bu ayarlar dikkate alınmaz.
@@ -329,7 +332,8 @@ migration'larıyla kurulur:
   geç iade ve arıza bildirimi, bekleme listesi bildirimi ve listeden çıkarma
 - `EquipmentServiceDiffTest` — güncellemede değişen alanların tespiti
 - `PdfReportServiceTest` — PDF'te Türkçe karakterlerin doğru çıkması
-- `DataInitializerTest` — varsayılan yönetici hesabının oluşturulması ve ilk girişte şifre değiştirme zorunluluğu
+- `DataInitializerTest` — varsayılan yönetici hesabının oluşturulması, ilk girişte şifre değiştirme zorunluluğu;
+  `ADMIN_PASSWORD` eksik / zayıf / yayımlanmış şifreyse açılmama
 - `JwtServiceTest` — JWT anahtarı eksik / kısa / yayımlanmış anahtarsa açılmama; başka anahtarla imzalanmış
   token'ın reddedilmesi
 - `ApiIntegrationTest` — kayıt, giriş, yetkisiz erişim (401/403), hesap kilitleme, engelleme, yönetici üzerinden

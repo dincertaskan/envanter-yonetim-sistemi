@@ -536,7 +536,7 @@ class ApiIntegrationTest {
 
 
     private String adminToken() throws Exception {
-        return login("admin@test.com", "Admin123!");
+        return login("admin@test.com", "TestYonetici1!");
     }
 
     private String register(String email, String phone) throws Exception {

@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 public final class AuthDtos {
 
     // En az 8 karakter; büyük harf, küçük harf ve özel karakter
-    static final String PASSWORD_REGEX = "^(?=.*[a-z])(?=.*[A-Z])(?=.*[^a-zA-Z0-9]).{8,}$";
+    public static final String PASSWORD_REGEX ="^(?=.*[a-z])(?=.*[A-Z])(?=.*[^a-zA-Z0-9]).{8,}$";
 
     private AuthDtos() {
     }
