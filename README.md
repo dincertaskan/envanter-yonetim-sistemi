@@ -225,9 +225,35 @@ Tablolar backend ilk açıldığında otomatik oluşturulur.
 
 ### 2. Backend
 
-`backend` klasöründe bir `.env` dosyası oluşturup veritabanı bilgilerini yazın. Bu dosya git'e gönderilmez!
+`backend` klasöründe bir `.env` dosyası oluşturup veritabanı bilgilerini ve bir JWT anahtarı yazın.
+Bu dosya git'e gönderilmez!
+
+```properties
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=inventory_db
+DB_USERNAME=postgres
+DB_PASSWORD=...
+JWT_SECRET=...
+```
 
 > Docker ile çalıştırıyorsanız kullanıcı adı ve şifre `docker-compose.yml` içindeki gibi `postgres / postgres` olmalıdır.
+
+`JWT_SECRET` zorunludur ve **herkes kendi anahtarını üretmelidir**. Anahtarı bilen biri, şifre bilmeden istediği
+kullanıcı (yönetici dahil) adına geçerli token üretebilir; bu yüzden repoda varsayılan bir anahtar yoktur. Anahtar
+tanımlı değilse, 256 bitten kısaysa veya daha önce repoda yayımlanmış eski anahtarsa backend açılmaz.
+
+```bash
+# Git Bash
+openssl rand -base64 32
+```
+
+```powershell
+# PowerShell
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+Anahtar değiştirildiğinde açık olan tüm oturumlar geçersiz olur; kullanıcıların yeniden giriş yapması gerekir.
 
 Ardından:
 
@@ -247,7 +273,7 @@ Backend `http://localhost:8080` adresinde çalışır.
 | `DB_NAME` | Evet | Veritabanı adı |
 | `DB_USERNAME` | Evet | Veritabanı kullanıcısı |
 | `DB_PASSWORD` | Evet | Veritabanı şifresi |
-| `JWT_SECRET` | Hayır (geliştirme anahtarı) | Base64, en az 256 bit. Üretim ortamında mutlaka değiştirin |
+| `JWT_SECRET` | Evet | Token imza anahtarı. Base64, en az 256 bit; üretimi yukarıda |
 | `JWT_EXPIRATION_MINUTES` | Hayır (`480`) | Oturum süresi (dakika) |
 | `CORS_ALLOWED_ORIGINS` | Hayır (`http://localhost:5173`) | Frontend'in adresi |
 | `ADMIN_EMAIL` | Hayır (`admin@envanter.com`) | İlk yönetici hesabı |
@@ -304,6 +330,8 @@ migration'larıyla kurulur:
 - `EquipmentServiceDiffTest` — güncellemede değişen alanların tespiti
 - `PdfReportServiceTest` — PDF'te Türkçe karakterlerin doğru çıkması
 - `DataInitializerTest` — varsayılan yönetici hesabının oluşturulması ve ilk girişte şifre değiştirme zorunluluğu
+- `JwtServiceTest` — JWT anahtarı eksik / kısa / yayımlanmış anahtarsa açılmama; başka anahtarla imzalanmış
+  token'ın reddedilmesi
 - `ApiIntegrationTest` — kayıt, giriş, yetkisiz erişim (401/403), hesap kilitleme, engelleme, yönetici üzerinden
   şifre sıfırlama, sayfalama, Excel içe aktarma, bakım kaydı, onay ve bekleme listesi akışı,
   aynı saate eşzamanlı rezervasyon isteklerinden yalnızca birinin kabul edilmesi, bildirimler,
